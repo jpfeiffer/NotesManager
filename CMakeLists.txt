@@ -30,7 +30,6 @@ set(PROJECT_SOURCES
 add_custom_target(translations)
 qt_add_lupdate(translations TS_FILES ${TS_FILES} SOURCES ${PROJECT_SOURCES})
 qt_add_lrelease(translations TS_FILES ${TS_FILES} QM_FILES_OUTPUT_VARIABLE qm_files)
-add_dependencies(translations_lrelease translations_lupdate)
 
 qt_add_executable(NotesManager
     MANUAL_FINALIZATION
