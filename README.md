@@ -17,6 +17,7 @@ The currently provided features are in no particular order:
 - Access protection through PIN (supplied through config file)
 - Full backup automatically to attached USB storage
 - List of topics (e.g. classes) can be supplied via config file
+- Automatic UI translation to Englisch and German (based on desktop language)
 
 # Dependencies
 In order to use NotesManager, the following requisites are needed:
@@ -25,3 +26,8 @@ In order to use NotesManager, the following requisites are needed:
 - QUdev library (added as git module)
 - fatcow icons (added as git module)
 - udiskie-umount for unmounting USB driver after backup
+
+# Screenshot
+
+![Main window showing an open note](screenshots/notesmanager.png)
+
