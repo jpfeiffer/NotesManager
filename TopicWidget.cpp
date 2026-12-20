@@ -6,6 +6,32 @@
 #include <QFileSystemModel>
 #include <QStringListModel>
 
+#include <QSortFilterProxyModel>
+
+namespace
+{
+
+class NoExtensionProxyModel : public QSortFilterProxyModel
+{
+public:
+    using QSortFilterProxyModel::QSortFilterProxyModel;
+
+protected:
+
+    bool filterAcceptsRow(int sourceRow, const QModelIndex &sourceParent) const override
+    {
+        auto *fileModel = qobject_cast<QFileSystemModel *>(sourceModel());
+
+        QModelIndex index = sourceModel()->index(sourceRow, 0, sourceParent);
+        QFileInfo info(fileModel->filePath(index));
+
+        //only accept files without ending
+        return info.suffix().isEmpty();
+    }
+};
+
+}
+
 TopicWidget::TopicWidget(const QDir &topicDir,
                          const QString &fileTemplate,
                          const QString &dateTimeFormat,
@@ -29,8 +55,12 @@ TopicWidget::TopicWidget(const QDir &topicDir,
   auto model = new QFileSystemModel();
   model->setRootPath(m_TopicDir.absolutePath());
 
-  ui->listViewNotes->setModel(model);
-  ui->listViewNotes->setRootIndex(model->index(model->rootPath()));
+  // Create the proxy model
+  NoExtensionProxyModel* proxyModel = new NoExtensionProxyModel(this);
+  proxyModel->setSourceModel(model);
+
+  ui->listViewNotes->setModel(proxyModel);
+  ui->listViewNotes->setRootIndex(proxyModel->mapFromSource(model->index(model->rootPath())));
   ui->listViewNotes->setEditTriggers(QAbstractItemView::NoEditTriggers);
   ui->listViewNotes->clearSelection();
 

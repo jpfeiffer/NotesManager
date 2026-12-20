@@ -4,3 +4,6 @@
 [submodule "QUdev"]
 	path = QUdev
 	url = https://github.com/jpfeiffer/QUdev
+[submodule "MRichTextEditor"]
+	path = MRichTextEditor
+	url = https://github.com/RemotelyChaotic/MRichTextEditor

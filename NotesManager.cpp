@@ -1,4 +1,5 @@
 #include "NotesManager.h"
+#include "mtextedit.h"
 #include "ui_NotesManager.h"
 
 #include <QToolBox>
@@ -144,6 +145,7 @@ NotesManager::NotesManager(const NotesManagerSettings &settings,
   connect(m_LockTimer, &QTimer::timeout, this, &NotesManager::onLockTimeout);
   connect(ui->lineEditPassCode, &QLineEdit::textChanged, this, &NotesManager::onPassCodeChanged);
   connect(ui->plainTextEdit, &QPlainTextEdit::textChanged, this, &NotesManager::onContentChanged);
+  connect(ui->wRichText->textEdit(), &MTextEdit::textChanged, this, &NotesManager::onContentChanged);
   connect(ui->pushButtonAddTopic, &QPushButton::clicked, this, &NotesManager::onAddTopicButtonClicked);
   connect(m_ToolBox, &QToolBox::currentChanged, this, &NotesManager::onCurrentTopicIndexChanged);
 
@@ -222,30 +224,74 @@ void NotesManager::onNewUdevEvent(QUdevEvent event)
 }
 //----------------------------------------------------------------------------------------------------------------------
 
-void NotesManager::onFileSelected(const QString &fileName)
+void NotesManager::onFileSelected(const QString &inputFileName)
 {
   saveCurrentContent();
+
+  QFileInfo fi(inputFileName);
+  const auto fileName = QDir(fi.absoluteDir()).filePath(fi.baseName());
+  qDebug() << "NotesManager::onFileSelected() input=" << inputFileName << " file=" << fileName;
 
   if(m_CurrentFilePath != fileName)
   {
     ui->plainTextEdit->clear();
     m_CurrentFilePath = fileName;
 
-    bool opened{};
+    bool openedPlainText{};
+    bool openedRichText{};
+
+    QString plainText;
+    QString richText;
 
     if(false == m_CurrentFilePath.isEmpty())
     {
-      QFile selectedFile(m_CurrentFilePath);
-      opened = selectedFile.open(QIODevice::ReadWrite);
+      QFile selectedPlainTextFile(m_CurrentFilePath);
+      openedPlainText = selectedPlainTextFile.open(QIODevice::ReadOnly);
 
-      if(true == opened)
+      if(true == openedPlainText)
       {
-        QTextStream ts(&selectedFile);
-        ui->plainTextEdit->setPlainText(ts.readAll());
+        QTextStream ts(&selectedPlainTextFile);
+        plainText = ts.readAll();
+      }
+
+      QFile selectedRichTextFile(QString("%1.rtf").arg(m_CurrentFilePath));
+      openedRichText = selectedRichTextFile.open(QIODevice::ReadOnly);
+
+      if(true == openedRichText)
+      {
+        QTextStream ts(&selectedRichTextFile);
+        richText = ts.readAll();
       }
     }
 
-    ui->plainTextEdit->setEnabled(opened);
+    //use plaintext as the richtext content if no richtext was loaded
+    if((false == openedRichText) && (true == openedPlainText))
+    {
+      richText = plainText;
+    }
+
+    //use richtext as the plaintext content if no plain was loaded
+    if((false == openedPlainText) && (true == openedRichText))
+    {
+      plainText = richText;
+    }
+
+    qDebug() << "plain=" << plainText << "rich=" << richText;
+
+    ui->plainTextEdit->blockSignals(true);
+    ui->plainTextEdit->setPlainText(plainText);
+    ui->plainTextEdit->blockSignals(false);
+
+    ui->wRichText->blockSignals(true);
+    ui->wRichText->setHtml(richText);
+    ui->wRichText->blockSignals(false);
+
+    const auto foundContent = (true == openedPlainText) || (true == openedRichText);
+    ui->plainTextEdit->setEnabled(foundContent);
+    ui->wRichText->setEnabled(foundContent);
+
+    //manually notify about changed text to properly restart timer etc.
+    if(true == foundContent) onContentChanged();
   }
 }
 //----------------------------------------------------------------------------------------------------------------------
@@ -287,6 +333,19 @@ void NotesManager::onPeriodicTimer()
 
 void NotesManager::onContentChanged()
 {
+  if(ui->plainTextEdit == sender())
+  {
+      ui->wRichText->blockSignals(true);
+      ui->wRichText->setPlainText(ui->plainTextEdit->toPlainText());
+      ui->wRichText->blockSignals(false);
+  }
+  else if(ui->wRichText->textEdit() == sender())
+  {
+      ui->plainTextEdit->blockSignals(true);
+      ui->plainTextEdit->setPlainText(ui->wRichText->toPlainText());
+      ui->plainTextEdit->blockSignals(false);
+  }
+
   m_LastFileSave.restart();
 }
 //----------------------------------------------------------------------------------------------------------------------
@@ -330,14 +389,24 @@ bool NotesManager::saveContentToFile(const QString &file) const
 {
   if(true == file.isEmpty()) return false;
 
-  QSaveFile saveFile(file);
-  if(true == saveFile.open(QIODevice::WriteOnly))
+  QSaveFile savePlainTextFile(file);
+  if(true == savePlainTextFile.open(QIODevice::WriteOnly))
   {
-    QTextStream ts(&saveFile);
+    QTextStream ts(&savePlainTextFile);
     ts << ui->plainTextEdit->toPlainText();
   }
 
-  return saveFile.commit();
+  QSaveFile saveRichTextFile(QString("%1.rtf").arg(file));
+  if(true == saveRichTextFile.open(QIODevice::WriteOnly))
+  {
+    QTextStream ts(&saveRichTextFile);
+    ts << ui->wRichText->toHtml();
+  }
+
+  //rich text is not the reference, success is optional
+  saveRichTextFile.commit();
+
+  return savePlainTextFile.commit();
 }
 //----------------------------------------------------------------------------------------------------------------------
 
