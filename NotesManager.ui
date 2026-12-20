@@ -64,6 +64,9 @@
         </item>
         <item row="0" column="1">
          <widget class="QStackedWidget" name="swContentWidgets">
+          <property name="styleSheet">
+           <string notr="true">background-color: rgb(224, 224, 224);</string>
+          </property>
           <property name="currentIndex">
            <number>1</number>
           </property>
